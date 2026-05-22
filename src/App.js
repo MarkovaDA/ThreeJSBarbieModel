@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { AppScene } from './scene/AppScene.js';
 import { CameraSystem } from './scene/CameraSystem.js';
 import { RendererSystem } from './scene/RendererSystem.js';
@@ -11,6 +12,7 @@ import { CharacterManager } from './character/CharacterManager.js';
 export class App {
   constructor(container) {
     this._rafId = null;
+    this._clock = new THREE.Clock();
 
     this.scene = new AppScene();
     this.renderer = new RendererSystem(container);
@@ -25,7 +27,7 @@ export class App {
   start() {
     const tick = () => {
       this._rafId = requestAnimationFrame(tick);
-      this.character.update();
+      this.character.update(this._clock.getDelta());
       this.camera.update();
       this.renderer.render(this.scene.three, this.camera.camera);
     };

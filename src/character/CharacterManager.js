@@ -1,8 +1,34 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinnedScene } from 'three/addons/utils/SkeletonUtils.js';
+
+const WALK_CLIP_HINTS = [
+  'walk',
+  'walking',
+  'run',
+  'running',
+  'jog',
+  'stride',
+  'move',
+  'mixamo',
+  'layer0',
+];
+const NON_WALK_CLIP_HINTS = [
+  'static',
+  'idle',
+  'bind',
+  'rest',
+  'tpose',
+  'pose',
+  'sit',
+  'death',
+  'jump',
+];
 
 const CHARACTER_MODELS = {
-  barbie: '/models/barbie__doll.glb',
+  barbie: '/models/walking_barbie_with_riggle.glb',
+  barbie_silkstone: '/models/silkstone_barbie_doll_rigged.glb',
+  barbie_scan: '/models/barbie__doll.glb',
   animated: '/models/quaternius_animated_woman.glb',
   animated2: '/models/quaternius_animated_woman_v2.glb',
   dress: '/models/woman.glb',
@@ -37,7 +63,18 @@ export class CharacterManager {
     this._scene = appScene;
     this._podium = podium;
     this._targetHeight = options.targetHeight ?? 1.65;
+
+    const params = new URLSearchParams(location.search);
+    const walkParam = params.get('walk');
+    const staticParam = params.get('static');
+    const walkFromUrl =
+      walkParam !== '0' &&
+      walkParam !== 'false' &&
+      staticParam !== '1';
+    this._walkEnabled = options.walkEnabled ?? walkFromUrl;
     this._loader = new GLTFLoader();
+    this._mixer = null;
+    this._walkAction = null;
 
     this._root = this._createFallbackFigure();
     this._lockedPosition = this._root.position.clone();
@@ -68,8 +105,12 @@ export class CharacterManager {
     );
   }
 
-  /** Удерживает модель на месте по горизонтали */
-  update() {
+  /** Анимация ходьбы + фиксация позиции по горизонтали (без смещения по сцене) */
+  update(delta) {
+    if (this._mixer) {
+      this._mixer.update(delta);
+    }
+
     if (!this._root) return;
     this._root.position.x = this._lockedPosition.x;
     this._root.position.z = this._lockedPosition.z;
@@ -91,7 +132,11 @@ export class CharacterManager {
   }
 
   _onModelLoaded(gltf) {
-    const model = this._cloneWithShadows(gltf.scene);
+    const hasAnimations = Array.isArray(gltf.animations) && gltf.animations.length > 0;
+    const model = hasAnimations
+      ? this._cloneSkinnedWithShadows(gltf.scene)
+      : this._cloneWithShadows(gltf.scene);
+
     this._applyBarbieOutfitLook(model);
     this._fitOnPodium(model);
     this._lockedPosition.copy(model.position);
@@ -99,6 +144,78 @@ export class CharacterManager {
     this._scene.remove(this._root);
     this._root = model;
     this._scene.add(this._root);
+
+    this._disposeWalkAnimation();
+
+    if (hasAnimations && this._walkEnabled) {
+      const started = this._startWalkAnimation(model, gltf.animations);
+      if (!started) {
+        const names = gltf.animations.map((c) => c.name).join(', ');
+        console.info(
+          `В GLB есть клипы (${names}), но нет ходьбы. ` +
+            'Silkstone Rigged обычно содержит только "Static" (риг без шага). ' +
+            'Для демо ходьбы: http://localhost:5173/?model=animated ' +
+            'или добавьте Walk через Mixamo и пересохраните GLB.'
+        );
+      }
+    } else if (this._walkEnabled) {
+      console.info(
+        'В этой модели нет анимаций. Попробуйте: http://localhost:5173/?model=animated'
+      );
+    }
+  }
+
+  _disposeWalkAnimation() {
+    if (this._walkAction) {
+      this._walkAction.stop();
+      this._walkAction = null;
+    }
+    if (this._mixer) {
+      this._mixer.stopAllAction();
+      this._mixer = null;
+    }
+  }
+
+  _isNonWalkClip(name) {
+    const n = name.toLowerCase();
+    return NON_WALK_CLIP_HINTS.some((hint) => n.includes(hint));
+  }
+
+  _pickWalkClip(animations) {
+    const walkClip = animations.find((clip) => {
+      const n = clip.name.toLowerCase();
+      return WALK_CLIP_HINTS.some((hint) => n.includes(hint));
+    });
+    if (walkClip) return walkClip;
+
+    const fallback = animations.find((clip) => !this._isNonWalkClip(clip.name));
+    if (fallback) return fallback;
+
+    return animations.length === 1 ? animations[0] : null;
+  }
+
+  _startWalkAnimation(model, animations) {
+    const clip = this._pickWalkClip(animations);
+    if (!clip) return false;
+
+    this._mixer = new THREE.AnimationMixer(model);
+    this._walkAction = this._mixer.clipAction(clip);
+    this._walkAction.setLoop(THREE.LoopRepeat);
+    this._walkAction.play();
+
+    console.info(`Анимация ходьбы: "${clip.name}" (всего клипов: ${animations.length})`);
+    return true;
+  }
+
+  _cloneSkinnedWithShadows(modelScene) {
+    const model = cloneSkinnedScene(modelScene);
+    model.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    return model;
   }
 
   _cloneWithShadows(modelScene) {

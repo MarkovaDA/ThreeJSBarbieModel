@@ -41,7 +41,9 @@ npm run preview  # предпросмотр собранной версии
 
 | Ключ `?model=` | Файл | Описание |
 |----------------|------|----------|
-| `barbie` (по умолчанию) | `public/models/barbie__doll.glb` | Barbie // Doll (скачивается вручную) |
+| `barbie` (по умолчанию) | `public/models/walking_barbie_with_riggle.glb` | Barbie с ходьбой (Mixamo) |
+| `barbie_silkstone` | `public/models/silkstone_barbie_doll_rigged.glb` | Silkstone Barbie Doll Rigged |
+| `barbie_scan` | `public/models/barbie__doll.glb` | Barbie // Doll — статичный скан |
 | `animated` | `public/models/quaternius_animated_woman.glb` | Animated Woman (Quaternius, CC0) |
 | `animated2` | `public/models/quaternius_animated_woman_v2.glb` | Второй вариант Animated Woman |
 | `dress` | `public/models/woman.glb` | Woman in Dress (Quaternius) |
@@ -51,18 +53,35 @@ npm run preview  # предпросмотр собранной версии
 - http://localhost:5173/
 - http://localhost:5173/?model=animated
 - http://localhost:5173/?model=dress
+- http://localhost:5173/?walk=0 — Barbie без анимации (стоит на месте)
+- http://localhost:5173/?static=1 — то же, что `walk=0`
 
-### Как добавить Barbie // Doll
+### Как добавить модель Barbie
 
-1. Скачайте модель со [Sketchfab — Barbie // Doll](https://sketchfab.com/3d-models/barbie-doll-0baac72e6e8b47619adbd2a1d699dc33) (лицензия **CC BY** — укажите автора при публикации).
-2. Экспортируйте или извлеките из архива файл `.glb`.
-3. Положите его в проект:
+**По умолчанию (риггед):** [Silkstone Barbie Doll Rigged](https://sketchfab.com/3d-models/silkstone-barbie-doll-rigged-6bee3fd2a37f4cee98b5ed7174c81692)
+
+1. Скачайте `.glb` и положите в проект:
 
    ```
-   public/models/barbie__doll.glb
+   public/models/silkstone_barbie_doll_rigged.glb
    ```
 
-4. Перезапустите dev-сервер или обновите страницу (`Ctrl+F5`).
+2. Перезапустите dev-сервер или обновите страницу (`Ctrl+F5`).
+
+**FBX для Mixamo (уже в репозитории / папке `public/models/`):**
+
+| Файл | Назначение |
+|------|------------|
+| `silkstone_barbie_doll_rigged.fbx` | С ригом (Mixamo часто не примет — *unable to map skeleton*) |
+| `silkstone_barbie_doll_rigged_mesh_only.fbx` | **Только меш** — загружайте этот на Mixamo → Walking → скачайте GLB обратно |
+
+Пересоздать FBX из GLB (нужен установленный Blender):
+
+```bash
+"C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" --background --python scripts/glb_to_fbx.py -- public/models/silkstone_barbie_doll_rigged.glb public/models
+```
+
+Статичный скан (без ходьбы): [Barbie // Doll](https://sketchfab.com/3d-models/barbie-doll-0baac72e6e8b47619adbd2a1d699dc33) → `public/models/barbie__doll.glb`, в сцене: `?model=barbie_scan`.
 
 Альтернативные модели Quaternius можно взять на [Poly Pizza](https://poly.pizza/) (часто **CC0**).
 
