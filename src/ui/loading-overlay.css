@@ -1,0 +1,74 @@
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 22, 0.55);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  pointer-events: none;
+}
+
+.loading-overlay--visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.loading-overlay__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #f0f0f8;
+}
+
+.loading-overlay__spinner-wrap {
+  position: relative;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.85rem;
+}
+
+.loading-overlay__spinner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  border-top-color: #ff5db1;
+  border-right-color: #ff9ed4;
+  animation: loading-overlay-spin 0.75s linear infinite;
+}
+
+.loading-overlay__percent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+.loading-overlay__percent:empty {
+  display: none;
+}
+
+.loading-overlay__label {
+  font-size: 0.8rem;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+@keyframes loading-overlay-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedScene } from 'three/addons/utils/SkeletonUtils.js';
+import {
+  applyCharacterLook,
+  assignSilkstoneMaterialsToWalkingMesh,
+  captureSilkstoneMaterialCache,
+  findPrimarySkinnedMesh,
+  loadCharacterTextures,
+} from './CharacterMaterials.js';
 
 const WALK_CLIP_HINTS = [
   'walk',
@@ -25,6 +32,9 @@ const NON_WALK_CLIP_HINTS = [
   'jump',
 ];
 
+const DEFAULT_MODEL_KEY = 'barbie_silkstone';
+const WALKING_MODEL_KEY = 'barbie';
+
 const CHARACTER_MODELS = {
   barbie: '/models/walking_barbie_with_riggle.glb',
   barbie_silkstone: '/models/silkstone_barbie_doll_rigged.glb',
@@ -33,27 +43,6 @@ const CHARACTER_MODELS = {
   animated2: '/models/quaternius_animated_woman_v2.glb',
   dress: '/models/woman.glb',
 };
-
-function toMaterialArray(material) {
-  if (!material) return [];
-  return Array.isArray(material) ? material : [material];
-}
-
-function isOutfitMaterial(mat) {
-  const name = (mat.name || '').toLowerCase();
-  const hints = [
-    'dress',
-    'cloth',
-    'clothes',
-    'outfit',
-    'garment',
-    'shirt',
-    'top',
-    'skirt',
-    'fabric',
-  ];
-  return hints.some((part) => name.includes(part));
-}
 
 /**
  * Загрузка персонажа, fallback-заглушка, подгонка на подиум, фиксация по XZ.
@@ -64,42 +53,154 @@ export class CharacterManager {
     this._podium = podium;
     this._targetHeight = options.targetHeight ?? 1.65;
 
-    const params = new URLSearchParams(location.search);
-    const walkParam = params.get('walk');
-    const staticParam = params.get('static');
-    const walkFromUrl =
-      walkParam !== '0' &&
-      walkParam !== 'false' &&
-      staticParam !== '1';
-    this._walkEnabled = options.walkEnabled ?? walkFromUrl;
+    this._materialCache = new Map();
+    this._silkstoneTemplate = null;
+    this._textures = loadCharacterTextures(() => {
+      if (this._root) {
+        applyCharacterLook(this._root, this._textures, this._lookOptions());
+      }
+    });
     this._loader = new GLTFLoader();
+    this._cacheLoader = new GLTFLoader();
+    this._loading = options.loadingOverlay ?? null;
+    this._loadGeneration = 0;
     this._mixer = null;
     this._walkAction = null;
+    this._loadedUrl = null;
+    this._walkingModeActive = false;
+
+    const params = new URLSearchParams(location.search);
+    this._defaultModelKey =
+      options.modelKey ?? params.get('model') ?? DEFAULT_MODEL_KEY;
 
     this._root = this._createFallbackFigure();
     this._lockedPosition = this._root.position.clone();
     this._scene.add(this._root);
 
-    const modelKey =
-      options.modelKey ??
-      new URLSearchParams(location.search).get('model') ??
-      'barbie';
-    const url =
-      CHARACTER_MODELS[modelKey] ?? CHARACTER_MODELS.barbie;
-
-    this.load(url);
+    this._activeModelKey = DEFAULT_MODEL_KEY;
+    this._warmSilkstoneMaterialCache();
+    this.setMotion(options.motion ?? 'default');
   }
 
   get root() {
     return this._root;
   }
 
+  _lookOptions() {
+    return {
+      materialCache: this._materialCache,
+      modelKey: this._activeModelKey,
+    };
+  }
+
+  _storeSilkstoneTemplate(scene) {
+    this._silkstoneTemplate = cloneSkinnedScene(scene);
+    captureSilkstoneMaterialCache(this._silkstoneTemplate, this._materialCache);
+  }
+
+  _warmSilkstoneMaterialCache() {
+    const url = CHARACTER_MODELS[DEFAULT_MODEL_KEY];
+    this._cacheLoader.load(url, (gltf) => {
+      this._storeSilkstoneTemplate(gltf.scene);
+      this._applyWalkingMaterialsIfNeeded();
+    });
+  }
+
+  _applyWalkingMaterialsIfNeeded() {
+    if (!this._walkingModeActive || !this._root || !this._silkstoneTemplate) return;
+
+    const mesh = findPrimarySkinnedMesh(this._root);
+    if (mesh) {
+      assignSilkstoneMaterialsToWalkingMesh(
+        mesh,
+        this._silkstoneTemplate,
+        this._textures
+      );
+    }
+  }
+
+  _applyWalkingLook(model) {
+    const mesh = findPrimarySkinnedMesh(model);
+    if (mesh && this._silkstoneTemplate) {
+      const applied = assignSilkstoneMaterialsToWalkingMesh(
+        mesh,
+        this._silkstoneTemplate,
+        this._textures
+      );
+      if (applied) return;
+    }
+
+    applyCharacterLook(model, this._textures, {
+      materialCache: this._materialCache,
+      modelKey: WALKING_MODEL_KEY,
+    });
+  }
+
+  /** Default — Silkstone; Walking — та же модель + анимация из barbie */
+  setMotion(motion) {
+    if (motion === 'walking') {
+      this._loadWalkingMotion();
+      return;
+    }
+    if (motion === 'default' || motion === 'dancing') {
+      this._loadByKey(this._defaultModelKey, false);
+    }
+  }
+
+  _loadByKey(modelKey, walkEnabled) {
+    const url =
+      CHARACTER_MODELS[modelKey] ?? CHARACTER_MODELS[DEFAULT_MODEL_KEY];
+    if (
+      !this._walkingModeActive &&
+      this._loadedUrl === url &&
+      this._walkEnabled === walkEnabled
+    ) {
+      return;
+    }
+
+    this._walkingModeActive = false;
+    this._activeModelKey = modelKey;
+    this._walkEnabled = walkEnabled;
+    this.load(url);
+  }
+
+  _loadWalkingMotion() {
+    const url = CHARACTER_MODELS[WALKING_MODEL_KEY];
+
+    if (this._walkingModeActive && this._loadedUrl === url) {
+      return;
+    }
+
+    this._walkingModeActive = true;
+    this._activeModelKey = WALKING_MODEL_KEY;
+    this._walkEnabled = true;
+    this.load(url);
+  }
+
   load(url) {
+    this._loadedUrl = url;
+    const generation = ++this._loadGeneration;
+    this._loading?.show('Loading');
+
     this._loader.load(
       url,
-      (gltf) => this._onModelLoaded(gltf),
-      undefined,
+      (gltf) => {
+        if (generation !== this._loadGeneration) return;
+        this._loading?.hide();
+        this._onModelLoaded(gltf);
+      },
+      (progress) => {
+        if (generation !== this._loadGeneration) return;
+        if (progress.total > 0) {
+          const ratio = progress.loaded / progress.total;
+          this._loading?.setProgress(ratio, 'Loading');
+        } else {
+          this._loading?.setProgress(null, 'Loading');
+        }
+      },
       (error) => {
+        if (generation !== this._loadGeneration) return;
+        this._loading?.hide();
         console.warn(`Не удалось загрузить ${url}, остаётся заглушка.`, error);
       }
     );
@@ -131,20 +232,48 @@ export class CharacterManager {
     return fallback;
   }
 
+  _mountModel(model) {
+    this._fitOnPodium(model);
+    this._lockedPosition.copy(model.position);
+    this._scene.remove(this._root);
+    this._root = model;
+    this._scene.add(this._root);
+  }
+
+  _applyDefaultLook(model, templateScene) {
+    const isSilkstone =
+      this._defaultModelKey === DEFAULT_MODEL_KEY ||
+      this._loadedUrl === CHARACTER_MODELS[DEFAULT_MODEL_KEY];
+
+    if (isSilkstone && templateScene) {
+      this._storeSilkstoneTemplate(templateScene);
+    }
+
+    applyCharacterLook(model, this._textures, {
+      materialCache: this._materialCache,
+      modelKey: this._defaultModelKey,
+    });
+  }
+
   _onModelLoaded(gltf) {
     const hasAnimations = Array.isArray(gltf.animations) && gltf.animations.length > 0;
     const model = hasAnimations
       ? this._cloneSkinnedWithShadows(gltf.scene)
       : this._cloneWithShadows(gltf.scene);
 
-    this._applyBarbieOutfitLook(model);
-    this._fitOnPodium(model);
-    this._lockedPosition.copy(model.position);
+    if (this._walkingModeActive) {
+      this._applyWalkingLook(model);
+      this._mountModel(model);
+      this._disposeWalkAnimation();
 
-    this._scene.remove(this._root);
-    this._root = model;
-    this._scene.add(this._root);
+      if (hasAnimations) {
+        this._startWalkAnimation(model, gltf.animations);
+      }
+      return;
+    }
 
+    this._applyDefaultLook(model, gltf.scene);
+    this._mountModel(model);
     this._disposeWalkAnimation();
 
     if (hasAnimations && this._walkEnabled) {
@@ -153,7 +282,6 @@ export class CharacterManager {
         const names = gltf.animations.map((c) => c.name).join(', ');
         console.info(
           `В GLB есть клипы (${names}), но нет ходьбы. ` +
-            'Silkstone Rigged обычно содержит только "Static" (риг без шага). ' +
             'Для демо ходьбы: http://localhost:5173/?model=animated ' +
             'или добавьте Walk через Mixamo и пересохраните GLB.'
         );
@@ -247,50 +375,5 @@ export class CharacterManager {
     const podiumTopY = this._podium.position.y + h * 0.5;
 
     model.position.set(-center.x, podiumTopY - box2.min.y, -center.z);
-  }
-
-  _applyBarbieOutfitLook(model) {
-    let changedByName = 0;
-
-    model.traverse((obj) => {
-      if (!obj.isMesh) return;
-
-      toMaterialArray(obj.material).forEach((mat) => {
-        if (!mat?.isMeshStandardMaterial) return;
-
-        if (isOutfitMaterial(mat)) {
-          mat.color.set(0xff5db1);
-          mat.roughness = 0.35;
-          mat.metalness = 0.08;
-          mat.needsUpdate = true;
-          changedByName += 1;
-        }
-      });
-    });
-
-    if (changedByName === 0) {
-      model.traverse((obj) => {
-        if (!obj.isMesh) return;
-
-        toMaterialArray(obj.material).forEach((mat) => {
-          if (!mat?.isMeshStandardMaterial || mat.map) return;
-
-          const name = (mat.name || '').toLowerCase();
-          if (
-            name.includes('skin') ||
-            name.includes('face') ||
-            name.includes('eye') ||
-            name.includes('hair')
-          ) {
-            return;
-          }
-
-          mat.color.lerp(new THREE.Color(0xff69b4), 0.45);
-          mat.roughness = Math.min(mat.roughness ?? 0.7, 0.45);
-          mat.metalness = Math.min(mat.metalness ?? 0.1, 0.12);
-          mat.needsUpdate = true;
-        });
-      });
-    }
   }
 }

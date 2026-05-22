@@ -41,8 +41,8 @@ npm run preview  # предпросмотр собранной версии
 
 | Ключ `?model=` | Файл | Описание |
 |----------------|------|----------|
-| `barbie` (по умолчанию) | `public/models/walking_barbie_with_riggle.glb` | Barbie с ходьбой (Mixamo) |
-| `barbie_silkstone` | `public/models/silkstone_barbie_doll_rigged.glb` | Silkstone Barbie Doll Rigged |
+| `barbie_silkstone` (по умолчанию) | `public/models/silkstone_barbie_doll_rigged.glb` | Silkstone Barbie Doll Rigged |
+| `barbie` | `public/models/walking_barbie_with_riggle.glb` | Barbie с ходьбой (Mixamo) |
 | `barbie_scan` | `public/models/barbie__doll.glb` | Barbie // Doll — статичный скан |
 | `animated` | `public/models/quaternius_animated_woman.glb` | Animated Woman (Quaternius, CC0) |
 | `animated2` | `public/models/quaternius_animated_woman_v2.glb` | Второй вариант Animated Woman |
@@ -50,7 +50,8 @@ npm run preview  # предпросмотр собранной версии
 
 Примеры:
 
-- http://localhost:5173/
+- http://localhost:5173/ — Silkstone Barbie (по умолчанию)
+- http://localhost:5173/?model=barbie — Barbie с ходьбой (Mixamo)
 - http://localhost:5173/?model=animated
 - http://localhost:5173/?model=dress
 - http://localhost:5173/?walk=0 — Barbie без анимации (стоит на месте)

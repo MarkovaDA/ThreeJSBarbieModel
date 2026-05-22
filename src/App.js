@@ -5,6 +5,8 @@ import { RendererSystem } from './scene/RendererSystem.js';
 import { LightingSystem } from './scene/LightingSystem.js';
 import { Stage } from './scene/Stage.js';
 import { CharacterManager } from './character/CharacterManager.js';
+import { ControlPanel } from './ui/ControlPanel.js';
+import { LoadingOverlay } from './ui/LoadingOverlay.js';
 
 /**
  * Собирает сцену из модулей и запускает цикл рендера.
@@ -19,7 +21,13 @@ export class App {
     this.camera = new CameraSystem(this.renderer.domElement);
     this.lighting = new LightingSystem(this.scene.three);
     this.stage = new Stage(this.scene.three);
-    this.character = new CharacterManager(this.scene, this.stage.podium);
+    this.loading = new LoadingOverlay();
+    this.controls = new ControlPanel();
+    this.character = new CharacterManager(this.scene, this.stage.podium, {
+      motion: this.controls.motion,
+      loadingOverlay: this.loading,
+    });
+    this.controls.onMotionChange((motion) => this.character.setMotion(motion));
 
     this._bindResize();
   }
@@ -39,6 +47,8 @@ export class App {
       cancelAnimationFrame(this._rafId);
     }
     window.removeEventListener('resize', this._onResize);
+    this.controls?.dispose();
+    this.loading?.dispose();
   }
 
   _bindResize() {
