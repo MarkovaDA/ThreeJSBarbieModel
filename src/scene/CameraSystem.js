@@ -12,11 +12,11 @@ export class CameraSystem {
       0.1,
       100
     );
-    this._camera.position.set(3, 2.5, 5);
+    this._camera.position.set(2.85, 2.2, 4.55);
 
     this._controls = new OrbitControls(this._camera, domElement);
     this._controls.enableDamping = true;
-    this._controls.target.set(0, 1, 0);
+    this._controls.target.set(0, 1.28, 0);
   }
 
   get camera() {

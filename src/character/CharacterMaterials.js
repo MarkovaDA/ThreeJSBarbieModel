@@ -332,36 +332,14 @@ function applyFaceMaterial(mat, textures, { lipBoost = false } = {}) {
   mat.needsUpdate = true;
 }
 
-function createWalkingHeadMaterial(sourceMat, textures, materialCache) {
-  const mat = new THREE.MeshStandardMaterial({ name: 'Barbie_Art_Head' });
-  const cached = materialCache?.get('Barbie_Art_Head');
-  const sourceMap = sourceMat?.map ?? cached?.map ?? null;
-
-  if (sourceMap) {
-    mat.map = sourceMap.clone();
-    mat.map.colorSpace = THREE.SRGBColorSpace;
-    mat.map.flipY = false;
-    mat.map.needsUpdate = true;
-  } else {
-    mat.map = cloneFaceMap(textures.faceMap) ?? textures.faceMap;
-    if (mat.map) {
-      mat.map.flipY = true;
-      mat.map.needsUpdate = true;
-    }
-  }
-
-  mat.color.setHex(0xffffff);
-  mat.roughness = 0.4;
-  mat.metalness = 0.03;
-  mat.emissive.setHex(CHARACTER_COLORS.lips);
-  mat.emissiveIntensity = 0.1;
-  mat.needsUpdate = true;
-  return mat;
-}
-
-function cloneSilkstoneMaterial(mat, textures, meshName = '', materialCache = null) {
+function cloneSilkstoneMaterial(mat, textures, meshName = '') {
   if (isHeadMaterial(mat, meshName)) {
-    return createWalkingHeadMaterial(mat, textures, materialCache);
+    const cloned = mat.clone();
+    const standard = cloned.isMeshStandardMaterial
+      ? cloned
+      : ensureStandardMaterial(cloned);
+    applyFaceMaterial(standard, textures);
+    return standard;
   }
 
   const cloned = mat.clone();
@@ -535,8 +513,7 @@ export function findPrimarySkinnedMesh(root) {
 export function assignSilkstoneMaterialsToWalkingMesh(
   targetMesh,
   silkstoneScene,
-  textures,
-  materialCache = null
+  textures
 ) {
   const sources = collectSilkstoneMeshesForWalking(silkstoneScene);
 
@@ -545,17 +522,13 @@ export function assignSilkstoneMaterialsToWalkingMesh(
   const groups = [];
   const materials = [];
   let indexOffset = 0;
-  let headMaterialIndex = -1;
 
-  sources.forEach((source, orderIndex) => {
+  sources.forEach((source) => {
     const indexCount = source.geometry.index
       ? source.geometry.index.count
       : source.geometry.attributes.position.count;
 
     const materialIndex = materials.length;
-    if (SILKSTONE_MESH_ORDER[orderIndex] === 'Head_Barbie_Art_Head_0') {
-      headMaterialIndex = materialIndex;
-    }
 
     groups.push({
       start: indexOffset,
@@ -565,9 +538,7 @@ export function assignSilkstoneMaterialsToWalkingMesh(
     indexOffset += indexCount;
 
     toMaterialArray(source.material).forEach((mat) => {
-      materials.push(
-        cloneSilkstoneMaterial(mat, textures, source.name, materialCache)
-      );
+      materials.push(cloneSilkstoneMaterial(mat, textures, source.name));
     });
   });
 
@@ -592,30 +563,6 @@ export function assignSilkstoneMaterialsToWalkingMesh(
   targetMesh.material = materials.length === 1 ? materials[0] : materials;
   targetMesh.castShadow = true;
   targetMesh.receiveShadow = true;
-
-  if (headMaterialIndex >= 0 && materials[headMaterialIndex]) {
-    const headSource = sources.find((m) =>
-      toMaterialArray(m.material).some((mat) => isHeadMaterial(mat, m.name))
-    );
-    const headMat = materials[headMaterialIndex];
-    createWalkingHeadMaterial(
-      headSource ? toMaterialArray(headSource.material)[0] : null,
-      textures,
-      materialCache
-    );
-    Object.assign(headMat, createWalkingHeadMaterial(
-      headSource ? toMaterialArray(headSource.material)[0] : null,
-      textures,
-      materialCache
-    ));
-    // Fix: don't use Object.assign on Material - replace in array
-    materials[headMaterialIndex] = createWalkingHeadMaterial(
-      headSource ? toMaterialArray(headSource.material)[0] : null,
-      textures,
-      materialCache
-    );
-    targetMesh.material = materials.length === 1 ? materials[0] : materials;
-  }
 
   return groups.length >= SILKSTONE_INDEX_COUNTS.length - 1;
 }

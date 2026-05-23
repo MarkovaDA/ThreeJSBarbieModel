@@ -52,11 +52,15 @@ export class CharacterManager {
     this._scene = appScene;
     this._podium = podium;
     this._targetHeight = options.targetHeight ?? 1.65;
+    this._fitVerticalInset = options.fitVerticalInset ?? 0.16;
 
     this._materialCache = new Map();
     this._silkstoneTemplate = null;
     this._textures = loadCharacterTextures(() => {
-      if (this._root) {
+      if (!this._root) return;
+      if (this._walkingModeActive) {
+        this._applyWalkingMaterialsIfNeeded();
+      } else {
         applyCharacterLook(this._root, this._textures, this._lookOptions());
       }
     });
@@ -374,6 +378,10 @@ export class CharacterManager {
     const h = this._podium.geometry.parameters?.height ?? 0.15;
     const podiumTopY = this._podium.position.y + h * 0.5;
 
-    model.position.set(-center.x, podiumTopY - box2.min.y, -center.z);
+    model.position.set(
+      -center.x,
+      podiumTopY - box2.min.y - this._fitVerticalInset,
+      -center.z
+    );
   }
 }
