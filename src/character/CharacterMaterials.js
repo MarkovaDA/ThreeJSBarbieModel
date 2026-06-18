@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const FACE_TEXTURE_URL = '/models/material_0.png';
+const FACE_TEXTURE_URL = `${import.meta.env.BASE_URL}models/material_0.png`;
 
 /** Порядок мешей в объединённом GLB (совпадает с walking_barbie) */
 const SILKSTONE_MESH_ORDER = [

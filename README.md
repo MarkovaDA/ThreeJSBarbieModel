@@ -30,6 +30,14 @@ npm run dev
 
 Откройте в браузере: **http://localhost:5173/**
 
+## Деплой (GitHub Pages)
+
+Публичный URL: **https://markovada.github.io/ThreeJSBarbieModel/**
+
+Деплой запускается автоматически при push в ветку `master` (или `main`) через GitHub Actions.
+
+Первый раз в настройках репозитория включите Pages: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
 ### Другие команды
 
 ```bash

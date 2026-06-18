@@ -35,13 +35,15 @@ const NON_WALK_CLIP_HINTS = [
 const DEFAULT_MODEL_KEY = 'barbie_silkstone';
 const WALKING_MODEL_KEY = 'barbie';
 
+const ASSET_BASE = import.meta.env.BASE_URL;
+
 const CHARACTER_MODELS = {
-  barbie: '/models/walking_barbie_with_riggle.glb',
-  barbie_silkstone: '/models/silkstone_barbie_doll_rigged.glb',
-  barbie_scan: '/models/barbie__doll.glb',
-  animated: '/models/quaternius_animated_woman.glb',
-  animated2: '/models/quaternius_animated_woman_v2.glb',
-  dress: '/models/woman.glb',
+  barbie: `${ASSET_BASE}models/walking_barbie_with_riggle.glb`,
+  barbie_silkstone: `${ASSET_BASE}models/silkstone_barbie_doll_rigged.glb`,
+  barbie_scan: `${ASSET_BASE}models/barbie__doll.glb`,
+  animated: `${ASSET_BASE}models/quaternius_animated_woman.glb`,
+  animated2: `${ASSET_BASE}models/quaternius_animated_woman_v2.glb`,
+  dress: `${ASSET_BASE}models/woman.glb`,
 };
 
 /**
